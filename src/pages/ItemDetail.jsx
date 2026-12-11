@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { FiArrowLeft, FiPackage, FiTruck, FiShoppingCart, FiAlertTriangle, FiEdit2, FiCheck, FiRefreshCw, FiX, FiPrinter, FiTrash2, FiPlus } from "react-icons/fi";
 import { printLabel, printDualLabel } from "../printLabel.js";
 import { C, GLOBAL_CSS, API, Field, asNum, todayISO, fmtINR, fmtDate, fmt2, offerLabel } from "../ui.jsx";
@@ -42,6 +42,9 @@ function SectionCard({ icon, title, children, color, actions }) {
 export default function ItemDetail() {
   const { itemId } = useParams();
   const navigate   = useNavigate();
+  // Opened from the phone inventory screen (/m/item/:id): one column, Back returns there
+  const onPhone    = useLocation().pathname.startsWith("/m/");
+  const listPath   = onPhone ? "/m/inventory" : "/inventory";
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -181,7 +184,7 @@ export default function ItemDetail() {
       }
       if (!r.ok || j.status !== "success") throw new Error(j.message || "Failed");
       toast.success("Item deleted");
-      navigate("/inventory");
+      navigate(listPath);
     } catch (e) { toast.error(e.message || "Failed to delete"); }
     finally { setSaving(false); }
   };
@@ -348,12 +351,12 @@ export default function ItemDetail() {
   const hasExpiring    = batches.some((b) => b.exp_date && b.exp_date >= today && b.exp_date <= in90 && asNum(b.current_qty) > 0);
 
   return (
-    <div id="g-root" style={{ padding: "20px 26px", background: C.bg, minHeight: "100vh" }}>
+    <div id="g-root" style={{ padding: onPhone ? "12px 10px" : "20px 26px", background: C.bg, minHeight: "100vh" }}>
       <style>{GLOBAL_CSS}</style>
 
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
-        <button className="g-btn ghost sm" onClick={() => navigate("/inventory")}>
+      <div style={{ display: "flex", alignItems: "center", gap: onPhone ? 10 : 14, marginBottom: onPhone ? 14 : 22, flexWrap: onPhone ? "wrap" : "nowrap" }}>
+        <button className="g-btn ghost sm" onClick={() => navigate(listPath)}>
           <FiArrowLeft size={14} /> Back
         </button>
         <div style={{ width: 42, height: 42, borderRadius: 11, background: C.brand, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}>
@@ -368,7 +371,7 @@ export default function ItemDetail() {
         </div>
         {hasExpired  && <span style={{ marginLeft: 8, padding: "3px 10px", borderRadius: 6, background: C.redLight,    color: C.red,    fontWeight: 700, fontSize: 12 }}>⚠ Expired Stock</span>}
         {hasExpiring && <span style={{ marginLeft: 8, padding: "3px 10px", borderRadius: 6, background: C.yellowLight, color: C.yellow, fontWeight: 700, fontSize: 12 }}>⚠ Expiring Soon</span>}
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+        <div style={{ marginLeft: onPhone ? 0 : "auto", display: "flex", gap: 8, flexWrap: "wrap", width: onPhone ? "100%" : "auto" }}>
           <button className="g-btn ghost sm" onClick={() => {
             const input = window.prompt("How many copies?", "1");
             if (input === null) return;
@@ -404,7 +407,7 @@ export default function ItemDetail() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: 20, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: onPhone ? "minmax(0, 1fr)" : "320px 1fr", gap: onPhone ? 14 : 20, alignItems: "start" }}>
 
         {/* LEFT — item details + stats */}
         <div>

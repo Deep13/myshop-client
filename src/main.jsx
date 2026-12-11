@@ -83,6 +83,7 @@ createRoot(document.getElementById("root")).render(
       {/* Mobile route — no header, no layout */}
       <Route path="/m/sale" element={<MobileGuard><MobileSale /></MobileGuard>} />
       <Route path="/m/inventory" element={<MobileGuard><MobileInventory /></MobileGuard>} />
+      <Route path="/m/item/:itemId" element={<MobileGuard><ItemDetail /></MobileGuard>} />
       <Route path="/m/dashboard" element={<AdminMobileGuard><MobileDashboard /></AdminMobileGuard>} />
 
       {/* Desktop routes — redirect mobile users to /m/sale */}

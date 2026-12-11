@@ -102,6 +102,43 @@ function ModBtn({ label, icon, color, bg, onClick }) {
   );
 }
 
+/* Today vs a usual day of this weekday, both counted up to the current time */
+function WeekdayPace({ pace }) {
+  if (!pace || !pace.days) return null;
+  const pct = pace.diff_pct;
+  const state = pct == null ? "flat" : pct >= 5 ? "up" : pct <= -5 ? "down" : "flat";
+  const tone = { up: { c: C.green, bg: C.greenLight }, down: { c: C.red, bg: C.redLight }, flat: { c: C.textSub, bg: "#f1f5f9" } }[state];
+  const Arrow = state === "down" ? FiTrendingDown : FiTrendingUp;
+  const progress = pace.avg_full_day > 0 ? Math.min(100, (pace.today / pace.avg_full_day) * 100) : 0;
+  const usualMark = pace.avg_full_day > 0 ? Math.min(100, (pace.avg_so_far / pace.avg_full_day) * 100) : 0;
+  return (
+    <div style={{ background: C.card, borderRadius: 11, borderLeft: `4px solid ${tone.c}`, padding: "11px 12px", marginBottom: 10, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 9, background: tone.bg, color: tone.c, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <Arrow size={17} />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: C.textSub, letterSpacing: "0.04em" }}>
+            TODAY VS A USUAL {String(pace.weekday).toUpperCase()}
+          </div>
+          <div style={{ fontSize: 17, fontWeight: 900, color: tone.c, lineHeight: 1.2 }}>
+            {state === "flat"
+              ? `About usual${pct != null ? ` (${pct > 0 ? "+" : ""}${pct}%)` : ""}`
+              : `${state === "up" ? "+" : "−"}${fmtINR(Math.abs(pace.diff))} · ${Math.abs(pct)}% ${state === "up" ? "above" : "below"}`}
+          </div>
+        </div>
+      </div>
+      <div style={{ position: "relative", height: 7, background: "#eef2f7", borderRadius: 4, margin: "10px 0 6px" }}>
+        <div style={{ width: `${progress}%`, height: "100%", background: tone.c, borderRadius: 4 }} />
+        <div style={{ position: "absolute", left: `${usualMark}%`, top: -3, width: 2, height: 13, background: C.text, borderRadius: 1, transform: "translateX(-1px)" }} />
+      </div>
+      <div style={{ fontSize: 11, color: C.textSub, lineHeight: 1.4 }}>
+        {fmtINR(pace.today)} so far · usual by {pace.as_of} is {fmtINR(pace.avg_so_far)} · full day {fmtINR(pace.avg_full_day)}
+      </div>
+    </div>
+  );
+}
+
 export default function MobileDashboard() {
   usePageMeta("Admin Dashboard", "Mobile overview for admin");
   const navigate = useNavigate();
@@ -237,6 +274,8 @@ export default function MobileDashboard() {
           <div style={{ textAlign: "center", padding: 40, color: C.textSub, fontSize: 13 }}>Loading…</div>
         ) : (
           <>
+            <WeekdayPace pace={data?.weekday_pace} />
+
             {/* ── Sales & Purchase ── */}
             <Card title="Sales & Purchase">
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>

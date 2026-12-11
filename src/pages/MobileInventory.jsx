@@ -5,6 +5,7 @@ import DateInput from "../comps/DateInput.jsx";
 import HsnInput from "../comps/HsnInput.jsx";
 import CategorySelect from "../comps/CategorySelect.jsx";
 import { printLabel } from "../printLabel.js";
+import { useNavigate } from "react-router-dom";
 import usePageMeta from "../usePageMeta.js";
 import toast from "../toast.js";
 
@@ -15,6 +16,7 @@ const C = {
 const user = (() => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } })();
 
 export default function MobileInventory() {
+  const navigate = useNavigate();
   usePageMeta("Inventory Check", "Scan or search to check item stock");
   const [items, setItems] = useState([]);
   const [scanning, setScanning] = useState(false);
@@ -139,7 +141,7 @@ export default function MobileInventory() {
     } catch {}
   };
 
-  const pickItem = useCallback((item) => {
+  const pickItem = useCallback((item, autoEdit = true) => {
     setSelItem(item);
     setShowNewForm(false);
     setIncBatch(null);
@@ -152,8 +154,19 @@ export default function MobileInventory() {
     setSalePrice(String(item.salePrice || item.sale_price || ""));
     setTaxPct(String(item.tax || item.tax_pct || ""));
     setBatchNo(""); setExpDate(""); setQty("1");
-    loadBatches(item.id, true);
+    loadBatches(item.id, autoEdit);
   }, []);
+
+  // Item details page: remember the open item so Back from details lands on it again
+  const openDetails = (item) => {
+    try { sessionStorage.setItem("minv:item", JSON.stringify(item)); } catch {}
+    navigate(`/m/item/${item.id}`);
+  };
+  useEffect(() => {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("minv:item") || "null"); sessionStorage.removeItem("minv:item"); } catch {}
+    if (saved?.id) pickItem(saved, false);
+  }, [pickItem]);
 
   // Barcode scan
   const stopScanner = async () => {
@@ -433,8 +446,12 @@ export default function MobileInventory() {
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: C.text }}>{selItem.name}</div>
+                  <div onClick={() => openDetails(selItem)} role="link" style={{ fontSize: 16, fontWeight: 800, color: C.text, cursor: "pointer" }}>{selItem.name}</div>
                   <div style={{ fontSize: 12, color: C.sub, marginTop: 2 }}>{selItem.code}{selItem.hsn ? ` · HSN: ${selItem.hsn}` : ""}</div>
+                  <button onClick={() => openDetails(selItem)}
+                    style={{ marginTop: 6, padding: 0, background: "none", border: "none", color: "#2563eb", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                    View details ›
+                  </button>
                   {/* Stock health strip */}
                   {stockInfo && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
