@@ -110,15 +110,21 @@ export default function CustomerDetail() {
       </div>
 
       {/* Date filter, same choices as the Sales list */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
-        <select className="g-sel sm" style={{ width: 160 }} value={range.dateRange} onChange={(e) => pickRange(e.target.value)}>
-          {["All Time", ...DATE_RANGES].map((r) => <option key={r}>{r}</option>)}
-        </select>
-        <DateInput className="g-inp sm" style={{ width: 150 }} value={range.from} onChange={(e) => setDate("from", e.target.value)} />
-        <DateInput className="g-inp sm" style={{ width: 150 }} value={range.to} onChange={(e) => setDate("to", e.target.value)} />
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14, flexWrap: "nowrap" }}>
+        <div style={{ flex: "0 0 160px" }}>
+          <select className="g-sel sm" value={range.dateRange} onChange={(e) => pickRange(e.target.value)}>
+            {["All Time", ...DATE_RANGES].map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </div>
+        <div style={{ flex: "0 0 140px" }}>
+          <DateInput className="g-inp sm" value={range.from} onChange={(e) => setDate("from", e.target.value)} />
+        </div>
+        <div style={{ flex: "0 0 140px" }}>
+          <DateInput className="g-inp sm" value={range.to} onChange={(e) => setDate("to", e.target.value)} />
+        </div>
         {filtered && (
           <>
-            <span style={{ fontSize: 12.5, color: C.textSub }}>
+            <span style={{ fontSize: 12.5, color: C.textSub, whiteSpace: "nowrap" }}>
               Showing {invoices.length} of {allInvoices.length} invoices
             </span>
             <button className="g-btn ghost sm" onClick={() => pickRange("All Time")}><FiX size={12} /> Clear</button>
