@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { FiArrowLeft, FiUser, FiEdit2, FiCheck, FiX, FiDollarSign, FiFileText, FiPhone } from "react-icons/fi";
-import { C, GLOBAL_CSS, API, Field, fmt2, fmtDate, fmtINR, Pagination } from "../ui.jsx";
+import { C, GLOBAL_CSS, API, Field, fmt2, fmtDate, fmtINR, Pagination, DATE_RANGES, applyDateRange } from "../ui.jsx";
+import DateInput from "../comps/DateInput.jsx";
 import usePageMeta from "../usePageMeta.js";
 import toast from "../toast.js";
 
@@ -17,6 +18,25 @@ export default function CustomerDetail() {
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving]   = useState(false);
   const [invPage, setInvPage] = useState(1);
+  // Date filter: the page holds every invoice, so filtering happens here.
+  const [range, setRange] = useState({ dateRange: "All Time", from: "", to: "" });
+  const pickRange = (dateRange) => {
+    if (dateRange === "All Time") return setRange({ dateRange, from: "", to: "" });
+    const r = applyDateRange(dateRange);
+    setRange((p) => ({ dateRange, ...(r || { from: p.from, to: p.to }) }));
+  };
+  const setDate = (k, v) => setRange((p) => ({ ...p, [k]: v, dateRange: "Custom" }));
+  const allInvoices = data?.invoices || [];
+  const invoices = useMemo(() => allInvoices.filter((i) => {
+    const d = String(i.invoice_date || "").slice(0, 10);
+    return (!range.from || d >= range.from) && (!range.to || d <= range.to);
+  }), [allInvoices, range.from, range.to]);
+  const payments = useMemo(() => {
+    const ids = new Set(invoices.map((i) => String(i.id)));
+    return (data?.payments || []).filter((p) => ids.has(String(p.invoice_id)));
+  }, [data, invoices]);
+  useEffect(() => setInvPage(1), [range.from, range.to]);
+  const filtered = range.from || range.to;
   usePageMeta(data ? `${data.customer?.name || "Customer"} — Detail` : "Customer Detail", "Customer invoices, payments and balance");
 
   const load = async () => {
@@ -64,7 +84,6 @@ export default function CustomerDetail() {
   if (!data?.customer) return <div style={{ padding: 40, textAlign: "center", color: C.textSub }}>Customer not found</div>;
 
   const c = data.customer;
-  const invoices = data.invoices || [];
   const totalAmount = invoices.reduce((s, i) => s + Number(i.rounded_final_total || i.final_total || 0), 0);
   const totalReceived = invoices.reduce((s, i) => s + Number(i.received || 0), 0);
   const balance = invoices.reduce((s, i) => s + Number(i.balance || 0), 0);
@@ -82,12 +101,29 @@ export default function CustomerDetail() {
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: "#0f172a" }}>{c.name}</h2>
             <p style={{ margin: "2px 0 0", fontSize: 12, color: C.textSub }}>
               {c.phone && <><FiPhone size={11} style={{ verticalAlign: "middle" }} /> {c.phone} · </>}
-              {invoices.length} invoice{invoices.length !== 1 ? "s" : ""}
+              {allInvoices.length} invoice{allInvoices.length !== 1 ? "s" : ""}
               {c.first_date && <> · since {fmtDate(c.first_date)}</>}
             </p>
           </div>
         </div>
         {!editing && <button className="g-btn primary sm" onClick={startEdit}><FiEdit2 size={12} /> Edit</button>}
+      </div>
+
+      {/* Date filter, same choices as the Sales list */}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
+        <select className="g-sel sm" style={{ width: 160 }} value={range.dateRange} onChange={(e) => pickRange(e.target.value)}>
+          {["All Time", ...DATE_RANGES].map((r) => <option key={r}>{r}</option>)}
+        </select>
+        <DateInput className="g-inp sm" style={{ width: 150 }} value={range.from} onChange={(e) => setDate("from", e.target.value)} />
+        <DateInput className="g-inp sm" style={{ width: 150 }} value={range.to} onChange={(e) => setDate("to", e.target.value)} />
+        {filtered && (
+          <>
+            <span style={{ fontSize: 12.5, color: C.textSub }}>
+              Showing {invoices.length} of {allInvoices.length} invoices
+            </span>
+            <button className="g-btn ghost sm" onClick={() => pickRange("All Time")}><FiX size={12} /> Clear</button>
+          </>
+        )}
       </div>
 
       {/* Stats */}
@@ -112,7 +148,7 @@ export default function CustomerDetail() {
           ) : (
             <>
               <div style={{ fontSize: 12, color: C.textSub, marginBottom: 12, padding: "8px 12px", background: "#fef3c7", border: "1px solid #fde68a", borderRadius: 8 }}>
-                Editing will rename this customer and update the phone / GSTIN on <strong>all {invoices.length}</strong> existing invoices.
+                Editing will rename this customer and update the phone / GSTIN on <strong>all {allInvoices.length}</strong> existing invoices.
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                 <Field label="Name *"><input className="g-inp" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} /></Field>
@@ -165,7 +201,7 @@ export default function CustomerDetail() {
 
       {/* Payments */}
       <div className="g-card">
-        <div className="g-card-head"><div className="g-card-title"><FiDollarSign size={14} style={{ color: C.green }} /> Payments ({(data.payments || []).length})</div></div>
+        <div className="g-card-head"><div className="g-card-title"><FiDollarSign size={14} style={{ color: C.green }} /> Payments ({payments.length})</div></div>
         <div style={{ overflowX: "auto" }}>
           <table className="g-table">
             <thead><tr>
@@ -173,9 +209,9 @@ export default function CustomerDetail() {
               <th style={{ textAlign: "right" }}>Amount</th>
             </tr></thead>
             <tbody>
-              {(data.payments || []).length === 0 ? (
+              {payments.length === 0 ? (
                 <tr><td colSpan={3} style={{ textAlign: "center", padding: 24, color: C.textSub }}>No payments</td></tr>
-              ) : data.payments.map((p) => {
+              ) : payments.map((p) => {
                 const inv = invoices.find((i) => i.id == p.invoice_id);
                 return (
                   <tr key={p.id}>

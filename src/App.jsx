@@ -38,6 +38,50 @@ function StatCard({ label, value, sub, color, icon, bg }) {
   );
 }
 
+/* ── today vs the usual for this weekday ──
+   Compared up to the same time of day, so a morning isn't judged against a whole day. */
+function WeekdayPace({ pace }) {
+  if (!pace || !pace.days) return null;
+  const pct = pace.diff_pct;
+  const state = pct == null ? "flat" : pct >= 5 ? "up" : pct <= -5 ? "down" : "flat";
+  const tone = { up: { c: C.green, bg: C.greenLight, word: "above" }, down: { c: C.red, bg: C.redLight || "#fee2e2", word: "below" }, flat: { c: C.textSub, bg: "#f1f5f9", word: "about" } }[state];
+  const progress = pace.avg_full_day > 0 ? Math.min(100, (pace.today / pace.avg_full_day) * 100) : 0;
+  const usualMark = pace.avg_full_day > 0 ? Math.min(100, (pace.avg_so_far / pace.avg_full_day) * 100) : 0;
+  const Arrow = state === "down" ? FiTrendingDown : FiTrendingUp;
+  return (
+    <div style={{ background: "#fff", borderRadius: 14, border: "1px solid #e2e8f0", borderLeft: `4px solid ${tone.c}`, boxShadow: "0 1px 3px rgba(0,0,0,0.04)", marginBottom: 20, padding: "14px 18px", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+      <div style={{ width: 42, height: 42, borderRadius: 11, background: tone.bg, color: tone.c, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <Arrow size={20} />
+      </div>
+      <div style={{ minWidth: 200, flex: "1 1 220px" }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: C.textSub, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          Today vs a usual {pace.weekday}
+        </div>
+        <div style={{ fontSize: 20, fontWeight: 800, color: tone.c, letterSpacing: "-0.02em", marginTop: 2 }}>
+          {state === "flat"
+            ? `About usual${pct != null ? ` (${pct > 0 ? "+" : ""}${pct}%)` : ""}`
+            : `${state === "up" ? "+" : "−"}${fmtINR(Math.abs(pace.diff))} · ${Math.abs(pct)}% ${tone.word}`}
+        </div>
+        <div style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}>
+          {fmtINR(pace.today)} so far · usual by {pace.as_of} is {fmtINR(pace.avg_so_far)} · last {pace.days} {pace.weekday}s
+        </div>
+      </div>
+      <div style={{ flex: "1 1 240px", minWidth: 200 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: C.textSub, fontWeight: 600, marginBottom: 6 }}>
+          <span>Today {fmtINR(pace.today)}</span>
+          <span>Usual full day {fmtINR(pace.avg_full_day)}</span>
+        </div>
+        <div style={{ position: "relative", height: 8, background: "#eef2f7", borderRadius: 4 }}>
+          <div style={{ width: `${progress}%`, height: "100%", background: tone.c, borderRadius: 4, transition: "width 0.4s" }} />
+          <div title={`Usual by ${pace.as_of}: ${fmtINR(pace.avg_so_far)}`}
+            style={{ position: "absolute", left: `${usualMark}%`, top: -4, width: 2, height: 16, background: C.text, borderRadius: 1, transform: "translateX(-1px)" }} />
+        </div>
+        <div style={{ fontSize: 11, color: C.textLight, marginTop: 5 }}>The black mark is where a usual {pace.weekday} is by now</div>
+      </div>
+    </div>
+  );
+}
+
 /* ── period tabs ── */
 const PERIODS = ["Today", "Yesterday", "7 Days", "30 Days"];
 
@@ -109,6 +153,8 @@ export default function App() {
         <div style={{ textAlign: "center", padding: 60, color: C.textSub, fontSize: 15 }}>Loading dashboard…</div>
       ) : (
         <>
+          <WeekdayPace pace={data?.weekday_pace} />
+
           {/* ══════════════════════════════════
               SECTION 1 — SALES & PURCHASE
           ══════════════════════════════════ */}
