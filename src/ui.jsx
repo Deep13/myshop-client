@@ -525,7 +525,17 @@ export const withMasterPricing = (inv) => {
   };
 };
 export const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-export const fmtDate = (d) => { if (!d) return "—"; const p = String(d).split("-"); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d; };
+/* "2026-12-07" → "07/12/2026"; a date-time such as "2026-12-07 21:21:19"
+   → "07/12/2026, 9:21 PM" (a midnight time is treated as a plain date). */
+export const fmtDate = (d) => {
+  if (!d) return "—";
+  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (!m) return d;
+  const date = `${m[3]}/${m[2]}/${m[1]}`;
+  if (m[4] == null || (m[4] === "00" && m[5] === "00")) return date;
+  const h = Number(m[4]);
+  return `${date}, ${h % 12 || 12}:${m[5]} ${h < 12 ? "AM" : "PM"}`;
+};
 export const fmt2 = (n) => Number(n || 0).toFixed(2);
 export const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /* ── Barcode matching ──────────────────────────────────────────
